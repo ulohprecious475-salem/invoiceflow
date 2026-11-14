@@ -39,7 +39,7 @@ InvoiceFlow provides business registration, invoice creation, simulated NRS regi
 ### 1. Clone the repository
 
 ```bash
-git clone <your-private-repository-url>
+git clone https://github.com/ulohprecious475-salem/invoiceflow
 cd invoiceflow
 ```
 
