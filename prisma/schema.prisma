@@ -1,0 +1,365 @@
+// Prisma schema for InvoiceFlow
+// Backend Engineer — Invoice & NRS System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// BUSINESS
+// ==========================================
+
+model Business {
+  id                      String  @id @default(cuid())
+  name                    String
+  email                   String  @unique
+  phone                   String?
+  taxIdentificationNumber String? @unique
+  defaultCurrency         String  @default("NGN")
+
+  accounts        Account[]
+  invoices        Invoice[]
+  idempotencyKeys IdempotencyKey[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// ACCOUNTS
+// ==========================================
+
+enum AccountType {
+  CUSTOMER_WALLET
+  BUSINESS_WALLET
+  SYSTEM_CLEARING
+  SYSTEM_REVENUE
+  ACCOUNTS_RECEIVABLE
+  SYSTEM_TAX_PAYABLE
+}
+
+model Account {
+  id         String      @id @default(cuid())
+  businessId String?
+  name       String
+  type       AccountType
+  currency   String      @default("NGN")
+  balance    BigInt      @default(0)
+  isActive   Boolean     @default(true)
+
+  business          Business?     @relation(fields: [businessId], references: [id])
+  ledgerEntries     LedgerEntry[]
+  payerPayments     Payment[]     @relation("PayerAccount")
+  recipientPayments Payment[]     @relation("RecipientAccount")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// INVOICES
+// ==========================================
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  businessId    String
+  invoiceNumber String
+  status        InvoiceStatus @default(DRAFT)
+
+  currency String @default("NGN")
+
+  subtotal    BigInt
+  taxTotal    BigInt @default(0)
+  totalAmount BigInt
+
+  dueDate      DateTime?
+  issuedAt     DateTime?
+  nrsReference String?   @unique
+
+  business           Business               @relation(fields: [businessId], references: [id])
+  lineItems          InvoiceLineItem[]
+  taxRecords         TaxRecord[]
+  statusHistory      InvoiceStatusHistory[]
+  payments           Payment[]
+  ledgerTransactions LedgerTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, invoiceNumber])
+  @@index([businessId, status])
+}
+
+model InvoiceLineItem {
+  id        String @id @default(cuid())
+  invoiceId String
+
+  description String
+  quantity    Int
+  unitPrice   BigInt
+
+  // Tax rate expressed as a percentage, e.g. 7.50 for 7.5% VAT.
+  taxRate Decimal @default(7.50) @db.Decimal(5, 2)
+
+  lineTotal BigInt
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
+// ==========================================
+// TAX RECORDS
+// ==========================================
+
+enum TaxType {
+  VAT
+  WHT
+}
+
+model TaxRecord {
+  id        String @id @default(cuid())
+  invoiceId String
+
+  type        TaxType
+  rate        Decimal @db.Decimal(5, 2)
+  taxableBase BigInt
+  amount      BigInt
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
+// ==========================================
+// INVOICE STATUS HISTORY
+// ==========================================
+
+model InvoiceStatusHistory {
+  id        String @id @default(cuid())
+  invoiceId String
+
+  fromStatus InvoiceStatus?
+  toStatus   InvoiceStatus
+  reason     String?
+  changedBy  String?
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId, createdAt])
+}
+
+// ==========================================
+// FX QUOTES
+// ==========================================
+
+enum FxQuoteStatus {
+  AVAILABLE
+  LOCKED
+  EXPIRED
+  USED
+}
+
+model FxQuote {
+  id String @id @default(cuid())
+
+  baseCurrency  String
+  quoteCurrency String
+
+  rate Decimal @db.Decimal(20, 8)
+
+  status FxQuoteStatus @default(AVAILABLE)
+
+  provider  String
+  expiresAt DateTime
+  lockedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payment Payment?
+
+  @@index([baseCurrency, quoteCurrency, status])
+  @@index([expiresAt])
+}
+
+// ==========================================
+// PAYMENTS
+// ==========================================
+
+enum PaymentStatus {
+  INITIATED
+  PROCESSING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+model Payment {
+  id        String @id @default(cuid())
+  invoiceId String
+
+  payerAccountId     String
+  recipientAccountId String
+
+  amount   BigInt
+  currency String @default("NGN")
+
+  sourceAmount   BigInt?
+  sourceCurrency String?
+
+  fxQuoteId String? @unique
+
+  status PaymentStatus @default(INITIATED)
+
+  providerReference String? @unique
+
+  invoice          Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  fxQuote          FxQuote? @relation(fields: [fxQuoteId], references: [id])
+  payerAccount     Account  @relation("PayerAccount", fields: [payerAccountId], references: [id], onDelete: Restrict)
+  recipientAccount Account  @relation("RecipientAccount", fields: [recipientAccountId], references: [id], onDelete: Restrict)
+
+  ledgerTransactions LedgerTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([invoiceId, status])
+  @@index([payerAccountId])
+  @@index([recipientAccountId])
+}
+
+// ==========================================
+// LEDGER
+// ==========================================
+
+enum LedgerTxType {
+  INVOICE_ISSUED
+  PAYMENT_DEBIT
+  PAYMENT_SETTLEMENT
+  PAYMENT_REVERSAL
+  FUNDING
+  ADJUSTMENT
+}
+
+model LedgerTransaction {
+  id          String       @id @default(cuid())
+  reference   String       @unique
+  type        LedgerTxType
+  description String?
+
+  // Optional link to a payment.
+  paymentId String?
+  payment   Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  // Optional link to an invoice.
+  invoiceId String?
+  invoice   Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  entries LedgerEntry[]
+
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([paymentId])
+  @@index([invoiceId])
+}
+
+model LedgerEntry {
+  id            String @id @default(cuid())
+  transactionId String
+  accountId     String
+
+  amount   BigInt
+  currency String @default("NGN")
+
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  account     Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([transactionId])
+}
+
+// ==========================================
+// WEBHOOK EVENTS
+// ==========================================
+
+enum WebhookOutcome {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+model WebhookEvent {
+  id              String         @id @default(cuid())
+  provider        String
+  providerEventId String         @unique
+  reference       String?
+  signature       String?
+  rawBody         String
+  bodyHash        String
+  outcome         WebhookOutcome @default(RECEIVED)
+  attempts        Int            @default(0)
+  lastError       String?
+  receivedAt      DateTime       @default(now())
+  processedAt     DateTime?
+
+  @@index([reference, receivedAt])
+  @@index([outcome, receivedAt])
+  @@index([provider, bodyHash])
+}
+// ==========================================
+// IDEMPOTENCY
+// ==========================================
+
+enum IdempotencyScope {
+  INVOICE_CREATE
+  PAYMENT_CREATE
+}
+
+enum IdempotencyStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model IdempotencyKey {
+  id          String            @id @default(cuid())
+  businessId  String
+  scope       IdempotencyScope
+  key         String
+  requestHash String
+  status      IdempotencyStatus @default(PROCESSING)
+  response    Json?
+  resourceId  String?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, scope, key])
+  @@index([businessId, createdAt])
+}
