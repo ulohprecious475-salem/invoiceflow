@@ -1,3 +1,4 @@
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { json, urlencoded, raw } from 'express';
@@ -31,6 +32,15 @@ async function bootstrap() {
   );
 
   app.enableCors();
+
+  const swaggerConfig = new DocumentBuilder()
+  .setTitle('InvoiceFlow API')
+  .setDescription(
+    'Invoicing and payment backend with simulated NRS registration and payment provider',
+  )
+  .setVersion('1.0')
+  .build();
+SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swaggerConfig));
 
   const port = process.env.PORT ?? 3000;
 
