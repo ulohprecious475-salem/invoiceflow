@@ -12,6 +12,7 @@ InvoiceFlow provides business registration, invoice creation, simulated NRS regi
 - **Validation:** class-validator and class-transformer
 - **Payment integrity:** Double-entry ledger
 - **Webhook security:** HMAC-SHA256 signature verification
+- **API docs:** Swagger at `/docs`
 
 ## Features
 
@@ -26,6 +27,51 @@ InvoiceFlow provides business registration, invoice creation, simulated NRS regi
 - Raw webhook payload storage and duplicate-event protection.
 - Invoice payment-status updates after successful settlement.
 - Health endpoint with database connectivity check.
+
+## Try it live
+
+A demo is deployed on Render (free tier). Open the Swagger docs here:
+
+https://invoiceflow-2-bocs.onrender.com/docs
+
+The first request after a quiet period can take 50 seconds or more while the free instance wakes up. NRS registration, funding and the payment provider are all **simulated**, so no real money moves.
+
+### Walk through one payment
+
+In Swagger, run these in order:
+
+1. `POST /businesses`: create a business and copy its `id`.
+2. `POST /accounts`: create three accounts for that business, all in `NGN`, each with a `name`:
+   - a payer (`CUSTOMER_WALLET`)
+   - a recipient (`BUSINESS_WALLET`)
+   - a clearing account (`SYSTEM_CLEARING`), which the payment flow uses internally
+
+   Copy the payer and recipient IDs.
+3. `POST /accounts/{id}/fund`: fund the payer, for example `{ "amountKobo": "100000000" }`.
+4. `POST /invoices`: create an invoice with a unique `Idempotency-Key` header (for example `inv-001`). Copy the invoice `id` and `totalAmount`.
+5. `POST /payments`: use a unique `Idempotency-Key` (for example `pay-001`) and pay the invoice from the payer to the recipient, with `amountKobo` equal to the invoice total. Copy `providerReference` (it starts with `SIM-`).
+
+The payment stays pending until the provider confirms it.
+
+### Play the payment provider
+
+Webhooks are signed with HMAC-SHA256 over the raw request body, so they can't be sent from Swagger. Use the helper script `scripts/send-webhook.mjs`:
+
+```powershell
+$env:WEBHOOK_SECRET = "<your-webhook-secret>"
+node scripts/send-webhook.mjs <baseUrl> <providerReference> <amountKobo> NGN
+Remove-Item Env:WEBHOOK_SECRET
+```
+
+A settled payment replies with `"paymentStatus":"COMPLETED"` and `"invoiceStatus":"PAID"`. A `200` alone is not proof of settlement, because unknown references are acknowledged and ignored. Confirm with `GET /invoices/{id}`.
+
+Optional checks:
+
+- Send the same webhook again: the payment is already settled, so it is not processed twice.
+- Use a wrong secret: the request is rejected with `401 Invalid webhook signature`.
+- Send `payment.failed` as the last argument on a second payment to see the reversal.
+
+The live demo's webhook secret is not published. To run the settlement step yourself, start the app locally (see Getting Started) with your own `WEBHOOK_SECRET`.
 
 ## Prerequisites
 
@@ -65,7 +111,13 @@ WEBHOOK_SECRET="replace_with_a_secure_secret"
 PORT=3000
 ```
 
-Use a secure webhook secret in your environment. Never commit real credentials or secrets.
+Use a secure webhook secret in your environment. You can generate one with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Never commit real credentials or secrets.
 
 ### 4. Start PostgreSQL
 
@@ -97,6 +149,10 @@ The API runs at:
 
 `http://localhost:3000`
 
+Swagger docs are available at:
+
+`http://localhost:3000/docs`
+
 ## Running with Docker Compose
 
 Start the application and PostgreSQL:
@@ -121,6 +177,7 @@ All endpoints use the base URL:
 |---|---|---|
 | GET | `/` | Application welcome endpoint |
 | GET | `/health` | Application and database health check |
+| GET | `/docs` | Swagger API documentation |
 | POST | `/businesses` | Create a business |
 | POST | `/accounts` | Create an account |
 | GET | `/accounts/:id` | Retrieve an account |
@@ -150,6 +207,8 @@ Signatures are verified using HMAC-SHA256 against the original raw request body 
 Webhook events are stored with their raw payload and hash. Duplicate events are detected, and payment state transitions are protected against repeated settlement or reversal.
 
 Unknown payment references and unsupported event types are acknowledged without attempting financial processing.
+
+A helper script, `scripts/send-webhook.mjs`, signs and sends test events. See [Try it live](#try-it-live).
 
 ## Database Migrations
 
@@ -209,6 +268,7 @@ npm run build
 - The FX quote mechanism is represented, but live currency conversion is not implemented.
 - Webhook processing is synchronous; background workers and queue-based retries are future improvements.
 - Webhook event outcome recording is separate from the financial transaction that processes the payment.
+- The live demo runs on Render's free tier, so it sleeps when idle and its free database may expire.
 
 Further implementation details, design decisions, code-review findings, and trade-offs are documented in `ANALYSIS.md`.
 
@@ -219,6 +279,8 @@ invoiceflow/
 ├── prisma/
 │   ├── migrations/
 │   └── schema.prisma
+├── scripts/
+│   └── send-webhook.mjs
 ├── src/
 │   ├── accounts/
 │   ├── businesses/
