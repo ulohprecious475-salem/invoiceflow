@@ -7,8 +7,6 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
 import {
   IsEnum,
   IsNotEmpty,
@@ -18,6 +16,7 @@ import {
   MinLength,
 } from 'class-validator';
 
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AccountType } from '@prisma/client';
 import { AccountsService } from './accounts.service';
 
@@ -55,4 +54,41 @@ class FundAccountDto {
     message: 'amountKobo must be a positive whole number expressed in kobo',
   })
   amountKobo: string;
+}
+
+@Controller('accounts')
+export class AccountsController {
+  constructor(
+    private readonly accountsService: AccountsService,
+  ) {}
+
+  // POST /accounts
+  @Post()
+  async create(@Body() dto: CreateAccountDto) {
+    return this.accountsService.create(dto);
+  }
+
+  // POST /accounts/:id/fund
+  @Post(':id/fund')
+  async fund(
+    @Param('id') id: string,
+    @Body() dto: FundAccountDto,
+  ) {
+    return this.accountsService.fund(
+      id,
+      dto.amountKobo,
+    );
+  }
+
+  // GET /accounts?businessId=
+  @Get()
+  async findAll(@Query('businessId') businessId?: string) {
+    return this.accountsService.findAll(businessId);
+  }
+
+  // GET /accounts/:id
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    return this.accountsService.findOne(id);
+  }
 }
