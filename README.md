@@ -30,14 +30,27 @@ InvoiceFlow provides business registration, invoice creation, simulated NRS regi
 
 ## Try it live
 
-A demo is deployed on Render (free tier). Open the Swagger docs here:
+**Web app:** https://invoiceflow-web-j4qb.onrender.com
+**API docs (Swagger):** https://invoiceflow-2-bocs.onrender.com/docs
 
-https://invoiceflow-2-bocs.onrender.com/docs
+The web app is a React client for this API ([source](https://github.com/ulohprecious475-salem/invoiceflow-web)). The demo runs with **demo mode on**, so you can create an invoice, pay it and confirm the payment from the browser, without Swagger or the webhook script.
 
-The first request after a quiet period can take 50 seconds or more while the free instance wakes up. NRS registration, funding and the payment provider are all **simulated**, so no real money moves.
+Both services run on Render's free tier. The first request after a quiet period can take up to a minute while they wake up. NRS registration, funding and the payment provider are all **simulated**, so no real money moves. There is no login, so anyone can use the demo.
 
-### Walk through one payment
+### Walk through one payment (web app)
 
+1. Open **New invoice**, enter a new invoice number, a due date and a line item, and create it.
+2. On the invoice page, click **Pay invoice**. The payment stays `PROCESSING`.
+3. Click **Simulate confirmation**. The invoice becomes `PAID`.
+4. Create another invoice and click **Simulate failure** on its payment. The payer's funds are reversed and the invoice stays `ISSUED`.
+
+### Demo mode
+
+When `DEMO_MODE=true`, two extra endpoints exist: `POST /demo/payments/:id/settle` and `POST /demo/payments/:id/fail`. They build a provider event on the server, sign it with `WEBHOOK_SECRET`, and send it through the same handler as the real webhook. Signature verification, event storage and the duplicate check all still run. A browser can't hold the webhook secret, which is why these exist. With the flag off or unset, both return 404. Because they are public on the demo, anyone can settle or fail any payment there, which is acceptable for simulated money.
+
+### Walk through one payment (Swagger and the webhook script)
+
+Keep your existing numbered steps here (businesses, accounts, funding, invoice, payment), followed by your "Play the payment provider" section with the `send-webhook.mjs` command.
 In Swagger, run these in order:
 
 1. `POST /businesses`: create a business and copy its `id`.
