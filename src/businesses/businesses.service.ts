@@ -5,6 +5,20 @@ import { CreateBusinessDto } from './dto/create-business.dto';
 
 @Injectable()
 export class BusinessesService {
+
+    async findAll() {
+    return this.prisma.business.findMany({
+      select: {
+        id: true,
+        name: true,
+        defaultCurrency: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+  
   constructor(private readonly prisma: PrismaService) {}
 
   async create(createBusinessDto: CreateBusinessDto) {
@@ -38,3 +52,4 @@ export class BusinessesService {
     }
   }
 }
+

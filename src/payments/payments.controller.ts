@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  Get,
   Headers,
   Post,
+  Query,
 } from '@nestjs/common';
 
 import { CreatePaymentDto } from './dto/create-payment.dto';
@@ -13,6 +15,12 @@ export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,
   ) {}
+
+  // GET /payments?invoiceId=
+  @Get()
+  async findAll(@Query('invoiceId') invoiceId?: string) {
+    return this.paymentsService.findAll(invoiceId);
+  }
 
   // POST /payments
   @Post()
@@ -26,3 +34,4 @@ export class PaymentsController {
     );
   }
 }
+

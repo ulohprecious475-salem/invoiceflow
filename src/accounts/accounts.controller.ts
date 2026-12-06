@@ -4,7 +4,10 @@ import {
   Get,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
+
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import {
   IsEnum,
@@ -68,6 +71,12 @@ export class AccountsController {
       id,
       dto.amountKobo,
     );
+  }
+
+  // GET /accounts?businessId=
+  @Get()
+  async findAll(@Query('businessId') businessId?: string) {
+    return this.accountsService.findAll(businessId);
   }
 
   // GET /accounts/:id

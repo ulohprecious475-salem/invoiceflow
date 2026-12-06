@@ -27,6 +27,18 @@ import { serializeBigInts } from '../common/utils/serialize-bigints';
 
 @Injectable()
 export class PaymentsService {
+
+    // GET /payments?invoiceId=
+  async findAll(invoiceId?: string) {
+    const payments = await this.prisma.payment.findMany({
+      where: invoiceId ? { invoiceId } : undefined,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return payments.map((payment) => serializeBigInts(payment));
+  }
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledgerService: LedgerService,

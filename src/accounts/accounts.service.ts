@@ -77,6 +77,17 @@ export class AccountsService {
     }
   }
 
+  // GET /accounts?businessId=
+  async findAll(businessId?: string) {
+    const accounts = await this.prisma.account.findMany({
+      where: businessId ? { businessId } : undefined,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return accounts.map((account) => serializeBigInts(account));
+  }
+
   // GET /accounts/:id
   async findOne(id: string) {
     const account = await this.prisma.account.findUnique({
