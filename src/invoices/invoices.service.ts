@@ -332,7 +332,7 @@ export class InvoicesService {
       where: { id },
 
       include: {
-        business: true,
+        business: { select: { id: true, name: true } },
         lineItems: true,
         taxRecords: true,
 
@@ -422,7 +422,7 @@ export class InvoicesService {
         },
 
         include: {
-          business: true,
+          business: { select: { id: true, name: true } },
           lineItems: true,
           taxRecords: true,
 
