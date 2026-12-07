@@ -29,9 +29,12 @@ import { serializeBigInts } from '../common/utils/serialize-bigints';
 export class PaymentsService {
 
     // GET /payments?invoiceId=
-  async findAll(invoiceId?: string) {
+  async findAll(invoiceId: string | undefined, businessId: string) {
     const payments = await this.prisma.payment.findMany({
-      where: invoiceId ? { invoiceId } : undefined,
+      where: {
+        invoice: { businessId },
+        ...(invoiceId ? { invoiceId } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
@@ -45,7 +48,7 @@ export class PaymentsService {
     private readonly idempotencyService: IdempotencyService,
   ) {}
 
-  async create(dto: CreatePaymentDto, idempotencyKey: string) {
+  async create(dto: CreatePaymentDto, idempotencyKey: string, businessId: string) {
     if (!idempotencyKey || idempotencyKey.trim() === '') {
       throw new BadRequestException('Idempotency-Key header is required');
     }
@@ -70,7 +73,7 @@ export class PaymentsService {
       where: { id: dto.invoiceId },
     });
 
-    if (!invoice) {
+    if (!invoice || invoice.businessId !== businessId) {
       throw new NotFoundException('Invoice not found');
     }
 
@@ -144,6 +147,12 @@ export class PaymentsService {
       if (payer.type !== AccountType.CUSTOMER_WALLET) {
         throw new BadRequestException(
           'Payer must be a customer wallet',
+        );
+      }
+
+      if (payer.businessId !== businessId) {
+        throw new BadRequestException(
+          'Payer wallet does not belong to your business',
         );
       }
 

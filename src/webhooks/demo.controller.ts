@@ -8,6 +8,7 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
+import { Public } from '../auth/public.decorator';
 
 import { ApiTags } from '@nestjs/swagger';
 import { createHmac, randomUUID } from 'crypto';
@@ -21,6 +22,7 @@ import { WebhooksService } from './webhooks.service';
  * server and sent through the real webhook pipeline, so signature
  * checks, event storage and locking all still run.
  */
+@Public()
 @ApiTags('demo')
 @Controller('demo/payments')
 export class DemoController {

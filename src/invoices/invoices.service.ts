@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 
 import {
@@ -36,9 +37,9 @@ export class InvoicesService {
   // CREATE INVOICE
   // ==========================================
 
-  async create(dto: CreateInvoiceDto, idempotencyKey: string) {
+  async create(dto: CreateInvoiceDto, idempotencyKey: string, businessId: string) {
     const business = await this.prisma.business.findUnique({
-      where: { id: dto.businessId },
+      where: { id: businessId },
     });
 
     if (!business) {
@@ -57,7 +58,7 @@ export class InvoicesService {
       this.idempotencyService.createRequestHash(dto);
 
     const idempotency = await this.idempotencyService.claim(
-      dto.businessId,
+      businessId,
       IdempotencyScope.INVOICE_CREATE,
       idempotencyKey,
       requestHash,
@@ -327,7 +328,7 @@ export class InvoicesService {
   // GET ONE INVOICE
   // ==========================================
 
-  async findOne(id: string) {
+  async findOne(id: string, businessId: string) {
     const invoice = await this.prisma.invoice.findUnique({
       where: { id },
 
@@ -373,8 +374,8 @@ export class InvoicesService {
       },
     });
 
-    if (!invoice) {
-      throw new NotFoundException('Invoice not found');
+    if (!invoice || invoice.businessId !== businessId) {
+     throw new NotFoundException('Invoice not found');
     }
 
     return serializeBigInts(invoice);
@@ -385,13 +386,13 @@ export class InvoicesService {
   // WITH PAGINATION AND FILTERING
   // ==========================================
 
-  async findAll(query: ListInvoicesDto) {
+  async findAll(query: ListInvoicesDto, businessId: string) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
 
     const skip = (page - 1) * limit;
 
-    const where: Prisma.InvoiceWhereInput = {};
+    const where: Prisma.InvoiceWhereInput = { businessId };
 
     if (query.status) {
       where.status = query.status;

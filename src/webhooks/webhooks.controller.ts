@@ -7,11 +7,13 @@ import {
   Req,
   BadRequestException,
 } from '@nestjs/common';
+import { Public } from '../auth/public.decorator';
 
 import type { Request } from 'express';
 
 import { WebhooksService } from './webhooks.service';
 
+@Public()
 @Controller('webhooks')
 export class WebhooksController {
   constructor(

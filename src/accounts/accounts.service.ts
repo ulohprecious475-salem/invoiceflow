@@ -77,10 +77,10 @@ export class AccountsService {
     }
   }
 
-  // GET /accounts?businessId=
-  async findAll(businessId?: string) {
+  // GET /accounts (always scoped to the logged-in user's business)
+  async findAll(businessId: string) {
     const accounts = await this.prisma.account.findMany({
-      where: businessId ? { businessId } : undefined,
+      where: { businessId },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
@@ -89,7 +89,7 @@ export class AccountsService {
   }
 
   // GET /accounts/:id
-  async findOne(id: string) {
+  async findOne(id: string, businessId: string) {
     const account = await this.prisma.account.findUnique({
       where: { id },
       include: {
@@ -100,7 +100,7 @@ export class AccountsService {
       },
     });
 
-    if (!account) {
+    if (!account || account.businessId !== businessId) {
       throw new NotFoundException('Account not found');
     }
 
@@ -108,7 +108,7 @@ export class AccountsService {
   }
 
   // POST /accounts/:id/fund
-  async fund(id: string, amountKobo: string) {
+  async fund(id: string, amountKobo: string, businessId: string) {
     const amount = BigInt(amountKobo);
 
     if (amount <= 0n) {
@@ -122,7 +122,7 @@ export class AccountsService {
       where: { id },
     });
 
-    if (!customerAccount) {
+    if (!customerAccount || customerAccount.businessId !== businessId) {
       throw new NotFoundException('Customer account not found');
     }
 

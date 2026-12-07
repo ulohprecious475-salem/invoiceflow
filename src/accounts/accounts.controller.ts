@@ -4,7 +4,6 @@ import {
   Get,
   Param,
   Post,
-  Query,
 } from '@nestjs/common';
 
 import {
@@ -19,6 +18,8 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AccountType } from '@prisma/client';
 import { AccountsService } from './accounts.service';
+import { CurrentUser } from '../auth/current-user.decorator';
+import type { AuthUser } from '../auth/current-user.decorator';
 
 // DTO for creating an account
 class CreateAccountDto {
@@ -32,7 +33,7 @@ class CreateAccountDto {
   @IsEnum(AccountType)
   type: AccountType;
 
-  @ApiPropertyOptional({ description: 'The business this account belongs to' })
+  @ApiPropertyOptional({ description: 'Ignored. The account always belongs to your business.' })
   @IsString()
   @IsOptional()
   businessId?: string;
@@ -64,8 +65,14 @@ export class AccountsController {
 
   // POST /accounts
   @Post()
-  async create(@Body() dto: CreateAccountDto) {
-    return this.accountsService.create(dto);
+  async create(
+    @Body() dto: CreateAccountDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.accountsService.create({
+      ...dto,
+      businessId: user.businessId,
+    });
   }
 
   // POST /accounts/:id/fund
@@ -73,22 +80,27 @@ export class AccountsController {
   async fund(
     @Param('id') id: string,
     @Body() dto: FundAccountDto,
+    @CurrentUser() user: AuthUser,
   ) {
     return this.accountsService.fund(
       id,
       dto.amountKobo,
+      user.businessId,
     );
   }
 
-  // GET /accounts?businessId=
+  // GET /accounts
   @Get()
-  async findAll(@Query('businessId') businessId?: string) {
-    return this.accountsService.findAll(businessId);
+  async findAll(@CurrentUser() user: AuthUser) {
+    return this.accountsService.findAll(user.businessId);
   }
 
   // GET /accounts/:id
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return this.accountsService.findOne(id);
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.accountsService.findOne(id, user.businessId);
   }
 }

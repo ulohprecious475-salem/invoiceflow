@@ -14,6 +14,22 @@ datasource db {
 // BUSINESS
 // ==========================================
 
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([businessId])
+}
+
+
+
 model Business {
   id                      String  @id @default(cuid())
   name                    String
@@ -22,6 +38,7 @@ model Business {
   taxIdentificationNumber String? @unique
   defaultCurrency         String  @default("NGN")
 
+  users              User[]
   accounts        Account[]
   invoices        Invoice[]
   idempotencyKeys IdempotencyKey[]
