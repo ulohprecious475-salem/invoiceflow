@@ -50,7 +50,6 @@ When `DEMO_MODE=true`, two extra endpoints exist: `POST /demo/payments/:id/settl
 
 ### Walk through one payment (Swagger and the webhook script)
 
-Keep your existing numbered steps here (businesses, accounts, funding, invoice, payment), followed by your "Play the payment provider" section with the `send-webhook.mjs` command.
 In Swagger, run these in order:
 
 1. `POST /businesses`: create a business and copy its `id`.
